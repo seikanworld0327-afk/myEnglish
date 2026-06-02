@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><title>アイコン生成</title></head>
+<body>
+<p>ボタンを押してアイコンを保存してください。<br>
+   <b>icon-192.png</b> と <b>icon-512.png</b> を <code>english_phrases.html</code> と同じフォルダに置いてください。</p>
+<button onclick="generate(192)">icon-192.png を保存</button>
+<button onclick="generate(512)">icon-512.png を保存</button>
+<canvas id="c" style="display:none"></canvas>
+<script>
+function generate(size) {
+  const c = document.getElementById('c');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  // 背景グラデーション
+  const grad = ctx.createLinearGradient(0, 0, size, size);
+  grad.addColorStop(0, '#1a1a2e');
+  grad.addColorStop(1, '#16213e');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, size, size, size * 0.2);
+  ctx.fill();
+  // 円
+  ctx.beginPath();
+  ctx.arc(size/2, size/2, size*0.38, 0, Math.PI*2);
+  ctx.fillStyle = '#6c5ce7';
+  ctx.fill();
+  // イヤホン絵文字風
+  ctx.font = `${size*0.45}px serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🎧', size/2, size/2);
+  // ダウンロード
+  const a = document.createElement('a');
+  a.download = `icon-${size}.png`;
+  a.href = c.toDataURL('image/png');
+  a.click();
+}
+</script>
+</body>
+</html>

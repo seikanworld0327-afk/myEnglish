@@ -1,0 +1,25 @@
+{
+  "name": "英語フレーズリスナー",
+  "short_name": "フレーズ",
+  "description": "通勤中に聞く英語・タイ語フレーズアプリ",
+  "start_url": "./english_phrases.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a1a2e",
+  "theme_color": "#6c5ce7",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>英語フレーズリスナー</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#6c5ce7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="フレーズ">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 60px;
+    }
+    h1 { font-size: 1.4rem; margin-bottom: 4px; color: #a29bfe; }
+    .subtitle { font-size: 0.8rem; color: #888; margin-bottom: 20px; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; width: 100%; max-width: 480px; }
+    .tab { flex: 1; padding: 10px; border: none; border-radius: 12px; background: #2d2d50; color: #888; font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .tab.active { background: #6c5ce7; color: #fff; }
+
+    .page { width: 100%; max-width: 480px; display: none; }
+    .page.active { display: flex; flex-direction: column; align-items: center; width: 100%; }
+
+    .card { background: #16213e; border-radius: 20px; padding: 28px 24px; width: 100%; box-shadow: 0 8px 32px rgba(0,0,0,0.4); margin-bottom: 16px; }
+    .category-badge { font-size: 0.72rem; background: #6c5ce7; color: #fff; padding: 3px 10px; border-radius: 20px; display: inline-block; margin-bottom: 14px; }
+
+    .phrase-en { font-size: 1.4rem; font-weight: 700; color: #fff; line-height: 1.4; margin-bottom: 10px; }
+    .phrase-ja { font-size: 0.92rem; color: #a0a0c0; margin-bottom: 5px; }
+    .phrase-th { font-size: 0.92rem; color: #81ecec; margin-bottom: 6px; }
+    .phrase-note { font-size: 0.8rem; color: #6c6c90; font-style: italic; }
+
+    /* 読み上げ中ラベル */
+    .lang-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      min-height: 24px;
+    }
+    .lang-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 20px;
+      display: none;
+    }
+    .lang-pill.ja { background: #fdcb6e; color: #2d2d00; }
+    .lang-pill.en { background: #6c5ce7; color: #fff; }
+    .lang-pill.th { background: #00cec9; color: #003333; }
+    .lang-pill.active { display: inline-block; animation: pillPop 0.3s ease; }
+    @keyframes pillPop { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #a29bfe; }
+    .dot.pulse { animation: pulse 0.8s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
+
+    .progress-bar { width: 100%; height: 4px; background: #2d2d50; border-radius: 4px; margin-bottom: 16px; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #6c5ce7, #a29bfe); border-radius: 4px; transition: width 0.3s; }
+    .counter { font-size: 0.8rem; color: #666; margin-bottom: 16px; }
+
+    .controls { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; width: 100%; margin-bottom: 16px; }
+    button { border: none; cursor: pointer; border-radius: 12px; font-size: 0.9rem; font-weight: 600; transition: all 0.2s; }
+    .btn-main { background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: #fff; padding: 14px 28px; font-size: 1rem; }
+    .btn-main:hover { transform: scale(1.04); }
+    .btn-secondary { background: #2d2d50; color: #a29bfe; padding: 10px 18px; }
+    .btn-secondary:hover { background: #3d3d70; }
+    .btn-secondary.active { background: #6c5ce7; color: #fff; }
+
+    .settings { background: #16213e; border-radius: 16px; padding: 18px 20px; width: 100%; margin-bottom: 16px; }
+    .settings h3, .box h3 { font-size: 0.85rem; color: #888; margin-bottom: 12px; }
+    .setting-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 0.88rem; }
+    .setting-row label { color: #ccc; }
+    select, input[type=range] { background: #2d2d50; border: none; color: #eee; border-radius: 8px; padding: 5px 8px; font-size: 0.85rem; }
+    input[type=range] { width: 100px; cursor: pointer; }
+
+    .box { background: #16213e; border-radius: 16px; padding: 18px 20px; width: 100%; margin-bottom: 16px; }
+    .filter-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { background: #2d2d50; color: #a0a0c0; padding: 6px 14px; border-radius: 20px; font-size: 0.8rem; cursor: pointer; border: none; transition: all 0.2s; }
+    .chip.on { background: #6c5ce7; color: #fff; }
+
+    /* 管理ページ */
+    .phrase-list { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-bottom: 16px; }
+    .phrase-item { background: #16213e; border-radius: 14px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .phrase-item-body { flex: 1; min-width: 0; }
+    .phrase-item-en { font-size: 0.95rem; font-weight: 600; color: #fff; margin-bottom: 2px; word-break: break-word; }
+    .phrase-item-ja { font-size: 0.8rem; color: #a0a0c0; margin-bottom: 1px; }
+    .phrase-item-th { font-size: 0.8rem; color: #81ecec; }
+    .phrase-item-cat { font-size: 0.7rem; background: #2d2d50; color: #a29bfe; padding: 2px 8px; border-radius: 10px; display: inline-block; margin-top: 4px; }
+    .phrase-item-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .btn-icon { background: #2d2d50; color: #aaa; padding: 7px 10px; border-radius: 10px; font-size: 0.8rem; }
+    .btn-icon:hover { background: #3d3d70; color: #fff; }
+    .btn-icon.del:hover { background: #c0392b; color: #fff; }
+    .badge-builtin { font-size: 0.65rem; background: #2d4a2d; color: #6fcf6f; padding: 2px 7px; border-radius: 8px; margin-left: 6px; }
+
+    .form-box { background: #16213e; border-radius: 16px; padding: 20px; width: 100%; margin-bottom: 16px; }
+    .form-box h3 { font-size: 0.9rem; color: #a29bfe; margin-bottom: 14px; }
+    .form-row { margin-bottom: 12px; }
+    .form-row label { display: block; font-size: 0.8rem; color: #888; margin-bottom: 5px; }
+    .form-row input, .form-row select, .form-row textarea {
+      width: 100%; background: #2d2d50; border: 1px solid #3d3d70; color: #eee;
+      border-radius: 10px; padding: 10px 12px; font-size: 0.9rem; font-family: inherit; outline: none; transition: border-color 0.2s;
+    }
+    .form-row input:focus, .form-row select:focus { border-color: #6c5ce7; }
+    .cat-input-row { display: flex; gap: 8px; }
+    .cat-input-row input { flex: 1; }
+    .btn-add { background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: #fff; padding: 12px 24px; width: 100%; font-size: 0.95rem; border-radius: 12px; margin-top: 4px; }
+    .btn-add:hover { opacity: 0.9; }
+
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: #16213e; border-radius: 20px; padding: 24px; width: 100%; max-width: 440px; box-shadow: 0 16px 48px rgba(0,0,0,0.6); max-height: 90vh; overflow-y: auto; }
+    .modal h3 { font-size: 1rem; color: #a29bfe; margin-bottom: 16px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+    .btn-cancel { background: #2d2d50; color: #aaa; padding: 10px 20px; flex: 1; }
+    .btn-save { background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: #fff; padding: 10px 20px; flex: 1; }
+
+    .search-box { background: #2d2d50; border: none; color: #eee; border-radius: 10px; padding: 10px 14px; font-size: 0.88rem; width: 100%; margin-bottom: 12px; outline: none; font-family: inherit; }
+    .empty { color: #555; font-size: 0.85rem; text-align: center; padding: 24px; }
+
+    /* 言語トグル */
+    .lang-toggle-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .lang-toggle { display: flex; align-items: center; gap: 5px; font-size: 0.82rem; cursor: pointer; }
+    .lang-toggle input { width: 16px; height: 16px; cursor: pointer; accent-color: #6c5ce7; }
+  </style>
+</head>
+<body>
+
+<h1>🎧 英語フレーズリスナー</h1>
+<p class="subtitle">タイ語学研修準備 — 通勤・移動中に聞くだけ</p>
+
+<div class="tabs">
+  <button class="tab active" onclick="showPage('player', this)">▶ プレイヤー</button>
+  <button class="tab" onclick="showPage('manage', this)">📝 フレーズ管理</button>
+</div>
+
+<!-- プレイヤーページ -->
+<div class="page active" id="page-player">
+  <div class="card" style="width:100%">
+    <div class="category-badge" id="catBadge">―</div>
+    <div class="lang-indicator">
+      <span class="lang-pill ja" id="pillJa">🇯🇵 日本語</span>
+      <span class="lang-pill en" id="pillEn">🇺🇸 英語</span>
+      <span class="lang-pill th" id="pillTh">🇹🇭 タイ語</span>
+      <div class="dot pulse" id="speakDot" style="display:none"></div>
+    </div>
+    <div class="phrase-en" id="phraseEn">▶ スタートを押してください</div>
+    <div class="phrase-ja" id="phraseJa"></div>
+    <div class="phrase-th" id="phraseTh"></div>
+    <div class="phrase-note" id="phraseNote"></div>
+  </div>
+
+  <div class="progress-bar" style="width:100%"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+  <div class="counter" id="counter">0 / 0</div>
+
+  <div class="controls">
+    <button class="btn-secondary" onclick="prevPhrase()">⏮ 前へ</button>
+    <button class="btn-main" id="playBtn" onclick="togglePlay()">▶ スタート</button>
+    <button class="btn-secondary" onclick="nextPhrase()">次へ ⏭</button>
+  </div>
+  <div class="controls">
+    <button class="btn-secondary" id="repeatBtn" onclick="toggleRepeat()">🔁 繰り返し: OFF</button>
+    <button class="btn-secondary active" id="shuffleBtn" onclick="toggleShuffle()">🔀 シャッフル: ON</button>
+    <button class="btn-secondary" onclick="replayCurrent()">🔊 もう一度</button>
+  </div>
+
+  <div class="settings">
+    <h3>⚙ 設定</h3>
+    <div class="setting-row">
+      <label>読み上げ速度</label>
+      <input type="range" id="rateSlider" min="0.6" max="1.4" step="0.1" value="0.9" oninput="updateRate(this.value)">
+      <span id="rateVal">0.9×</span>
+    </div>
+    <div class="setting-row">
+      <label>言語間の間隔</label>
+      <select id="langIntervalSel">
+        <option value="600">0.6秒</option>
+        <option value="1000" selected>1秒</option>
+        <option value="1500">1.5秒</option>
+        <option value="2000">2秒</option>
+      </select>
+    </div>
+    <div class="setting-row">
+      <label>次のフレーズまで</label>
+      <select id="intervalSel">
+        <option value="2000">2秒</option>
+        <option value="3000" selected>3秒</option>
+        <option value="5000">5秒</option>
+        <option value="8000">8秒</option>
+      </select>
+    </div>
+    <div class="setting-row">
+      <label>1フレーズ繰り返し回数</label>
+      <select id="repeatCountSel">
+        <option value="1" selected>1回</option>
+        <option value="2">2回</option>
+        <option value="3">3回</option>
+      </select>
+    </div>
+    <div class="setting-row" style="align-items:flex-start; flex-direction:column; gap:8px">
+      <label>再生する言語</label>
+      <div class="lang-toggle-row">
+        <label class="lang-toggle"><input type="checkbox" id="chkJa" checked onchange="rebuildLangOrder()"> 🇯🇵 日本語</label>
+        <label class="lang-toggle"><input type="checkbox" id="chkEn" checked onchange="rebuildLangOrder()"> 🇺🇸 英語</label>
+        <label class="lang-toggle"><input type="checkbox" id="chkTh" checked onchange="rebuildLangOrder()"> 🇹🇭 タイ語</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="box">
+    <h3>📂 カテゴリ絞り込み（複数選択可）</h3>
+    <div class="filter-chips" id="chips"></div>
+  </div>
+</div>
+
+<!-- フレーズ管理ページ -->
+<div class="page" id="page-manage">
+  <div class="form-box">
+    <h3>➕ 新しいフレーズを追加</h3>
+    <div class="form-row">
+      <label>英語フレーズ *</label>
+      <input type="text" id="newEn" placeholder="例: I'd love to try that." />
+    </div>
+    <div class="form-row">
+      <label>日本語訳</label>
+      <input type="text" id="newJa" placeholder="例: ぜひ試してみたいです。" />
+    </div>
+    <div class="form-row">
+      <label>タイ語訳</label>
+      <input type="text" id="newTh" placeholder="例: ฉันอยากลองดู" />
+    </div>
+    <div class="form-row">
+      <label>メモ（任意）</label>
+      <input type="text" id="newNote" placeholder="例: カジュアルな場面で使う" />
+    </div>
+    <div class="form-row">
+      <label>カテゴリ *</label>
+      <div class="cat-input-row">
+        <select id="newCatSel" onchange="onCatSelChange()"></select>
+        <input type="text" id="newCatText" placeholder="新しいカテゴリ名" style="display:none" />
+      </div>
+    </div>
+    <button class="btn-add" onclick="addPhrase()">追加する</button>
+  </div>
+
+  <div class="box" style="padding-bottom:12px">
+    <h3>📋 登録フレーズ一覧 <span id="totalCount" style="color:#6c5ce7"></span></h3>
+    <input class="search-box" type="text" id="searchBox" placeholder="🔍 フレーズを検索..." oninput="renderList()" />
+    <div class="phrase-list" id="phraseList"></div>
+  </div>
+</div>
+
+<!-- 編集モーダル -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <h3>✏️ フレーズを編集</h3>
+    <div class="form-row"><label>英語フレーズ *</label><input type="text" id="editEn" /></div>
+    <div class="form-row"><label>日本語訳</label><input type="text" id="editJa" /></div>
+    <div class="form-row"><label>タイ語訳</label><input type="text" id="editTh" /></div>
+    <div class="form-row"><label>メモ</label><input type="text" id="editNote" /></div>
+    <div class="form-row">
+      <label>カテゴリ</label>
+      <div class="cat-input-row">
+        <select id="editCatSel" onchange="onEditCatSelChange()"></select>
+        <input type="text" id="editCatText" placeholder="新しいカテゴリ名" style="display:none" />
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">キャンセル</button>
+      <button class="btn-save" onclick="saveEdit()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== データ =====
+const BUILTIN = [
+  { en:"Nice to meet you.", ja:"はじめまして。", th:"ยินดีที่ได้รู้จัก", note:"初対面で必ず使う", cat:"挨拶" },
+  { en:"How are you doing?", ja:"調子はどうですか？", th:"คุณเป็นยังไงบ้าง", note:"カジュアル版", cat:"挨拶" },
+  { en:"I'm doing great, thanks!", ja:"とても元気です、ありがとう！", th:"ฉันสบายดี ขอบคุณ", note:"", cat:"挨拶" },
+  { en:"My name is ___. What's yours?", ja:"私の名前は___です。あなたは？", th:"ฉันชื่อ___ คุณชื่ออะไร", note:"", cat:"挨拶" },
+  { en:"It was nice talking to you.", ja:"話せてよかったです。", th:"ดีใจที่ได้คุยกัน", note:"会話の締めに", cat:"挨拶" },
+  { en:"See you later!", ja:"またね！", th:"แล้วเจอกัน", note:"", cat:"挨拶" },
+
+  { en:"Thank you so much!", ja:"本当にありがとうございます！", th:"ขอบคุณมากๆ", note:"", cat:"感謝・謝罪" },
+  { en:"I really appreciate your help.", ja:"助けていただいて本当に感謝します。", th:"ฉันขอบคุณความช่วยเหลือของคุณมาก", note:"", cat:"感謝・謝罪" },
+  { en:"I'm sorry about that.", ja:"それについては申し訳ありません。", th:"ขอโทษนะ", note:"", cat:"感謝・謝罪" },
+  { en:"Excuse me, could you say that again?", ja:"すみません、もう一度言っていただけますか？", th:"ขอโทษ ช่วยพูดอีกครั้งได้ไหม", note:"聞き返しの定番", cat:"感謝・謝罪" },
+  { en:"No worries at all.", ja:"全然大丈夫ですよ。", th:"ไม่เป็นไรเลย", note:"", cat:"感謝・謝罪" },
+
+  { en:"Could you help me, please?", ja:"手伝っていただけますか？", th:"คุณช่วยฉันได้ไหม", note:"", cat:"依頼" },
+  { en:"Could you speak more slowly, please?", ja:"もう少しゆっくり話していただけますか？", th:"ช่วยพูดช้าลงหน่อยได้ไหม", note:"語学研修で超重要", cat:"依頼" },
+  { en:"Could you write that down for me?", ja:"書いていただけますか？", th:"ช่วยเขียนให้ฉันได้ไหม", note:"", cat:"依頼" },
+  { en:"Can I take a photo here?", ja:"ここで写真を撮ってもいいですか？", th:"ถ่ายรูปที่นี่ได้ไหม", note:"", cat:"依頼" },
+  { en:"Would you mind if I sit here?", ja:"ここに座ってもいいですか？", th:"ฉันนั่งที่นี่ได้ไหม", note:"丁寧な表現", cat:"依頼" },
+  { en:"Please give me a moment.", ja:"少し時間をください。", th:"กรุณารอสักครู่", note:"", cat:"依頼" },
+
+  { en:"I understand.", ja:"わかりました。", th:"ฉันเข้าใจ", note:"", cat:"理解・確認" },
+  { en:"I'm not sure I understand.", ja:"よく理解できていないかもしれません。", th:"ฉันไม่แน่ใจว่าเข้าใจ", note:"", cat:"理解・確認" },
+  { en:"What does ___ mean?", ja:"___はどういう意味ですか？", th:"___หมายความว่าอะไร", note:"", cat:"理解・確認" },
+  { en:"Did I say that correctly?", ja:"正しく言えましたか？", th:"ฉันพูดถูกไหม", note:"発音確認に", cat:"理解・確認" },
+  { en:"Let me make sure I understood.", ja:"理解できているか確認させてください。", th:"ให้ฉันตรวจสอบว่าเข้าใจถูกต้อง", note:"", cat:"理解・確認" },
+  { en:"Is that right?", ja:"それで合っていますか？", th:"ถูกต้องไหม", note:"", cat:"理解・確認" },
+
+  { en:"Excuse me, where is the nearest station?", ja:"すみません、最寄り駅はどこですか？", th:"ขอโทษ สถานีที่ใกล้ที่สุดอยู่ที่ไหน", note:"", cat:"道・場所" },
+  { en:"How long does it take to get there?", ja:"そこまでどのくらいかかりますか？", th:"ไปที่นั่นใช้เวลานานแค่ไหน", note:"", cat:"道・場所" },
+  { en:"Can you show me on the map?", ja:"地図で示してもらえますか？", th:"ชี้บนแผนที่ให้ฉันดูได้ไหม", note:"", cat:"道・場所" },
+  { en:"Is it within walking distance?", ja:"歩いて行けますか？", th:"เดินไปถึงได้ไหม", note:"", cat:"道・場所" },
+  { en:"I'm lost. Can you help me?", ja:"迷子になりました。助けてもらえますか？", th:"ฉันหลงทาง ช่วยฉันได้ไหม", note:"", cat:"道・場所" },
+
+  { en:"I'd like to order, please.", ja:"注文をお願いします。", th:"ขอสั่งอาหารได้เลยไหม", note:"", cat:"食事・注文" },
+  { en:"What do you recommend?", ja:"おすすめは何ですか？", th:"คุณแนะนำอะไร", note:"", cat:"食事・注文" },
+  { en:"I'm allergic to ___.", ja:"___アレルギーがあります。", th:"ฉันแพ้___", note:"健康に関わる重要表現", cat:"食事・注文" },
+  { en:"Could I have the bill, please?", ja:"お会計をお願いします。", th:"ขอเช็คบิลด้วย", note:"", cat:"食事・注文" },
+  { en:"It's delicious!", ja:"おいしいです！", th:"อร่อยมาก", note:"", cat:"食事・注文" },
+  { en:"Do you have a vegetarian option?", ja:"ベジタリアン向けメニューはありますか？", th:"มีเมนูมังสวิรัติไหม", note:"", cat:"食事・注文" },
+
+  { en:"How much is this?", ja:"これはいくらですか？", th:"อันนี้ราคาเท่าไหร่", note:"", cat:"買い物" },
+  { en:"Do you have this in a different size?", ja:"これの別のサイズはありますか？", th:"มีไซส์อื่นไหม", note:"", cat:"買い物" },
+  { en:"I'll take this one.", ja:"これをください。", th:"ขอเอาอันนี้", note:"", cat:"買い物" },
+  { en:"Can I pay by credit card?", ja:"クレジットカードで払えますか？", th:"จ่ายด้วยบัตรเครดิตได้ไหม", note:"", cat:"買い物" },
+  { en:"Do you have a discount?", ja:"割引はありますか？", th:"มีส่วนลดไหม", note:"", cat:"買い物" },
+
+  { en:"I have a reservation under the name ___.", ja:"___の名前で予約しています。", th:"ฉันจองในชื่อ___", note:"", cat:"ホテル" },
+  { en:"Could I have a wake-up call at 7 AM?", ja:"7時にモーニングコールをお願いできますか？", th:"ช่วยปลุกตอนเจ็ดโมงได้ไหม", note:"", cat:"ホテル" },
+  { en:"The air conditioning isn't working.", ja:"エアコンが動いていません。", th:"แอร์ไม่ทำงาน", note:"", cat:"ホテル" },
+  { en:"What time is check-out?", ja:"チェックアウトは何時ですか？", th:"เช็คเอาท์กี่โมง", note:"", cat:"ホテル" },
+
+  { en:"Could you repeat that, please?", ja:"もう一度繰り返していただけますか？", th:"ช่วยพูดซ้ำได้ไหม", note:"授業中に使う", cat:"研修・授業" },
+  { en:"I have a question.", ja:"質問があります。", th:"ฉันมีคำถาม", note:"", cat:"研修・授業" },
+  { en:"How do you spell that?", ja:"それはどうスペルしますか？", th:"สะกดอย่างไร", note:"", cat:"研修・授業" },
+  { en:"Can you give me an example?", ja:"例を教えてもらえますか？", th:"ยกตัวอย่างให้ฉันได้ไหม", note:"", cat:"研修・授業" },
+  { en:"I'd like to practice speaking.", ja:"会話の練習をしたいです。", th:"ฉันอยากฝึกพูด", note:"", cat:"研修・授業" },
+  { en:"May I answer that question?", ja:"その質問に答えてもいいですか？", th:"ฉันตอบคำถามนั้นได้ไหม", note:"", cat:"研修・授業" },
+  { en:"I'm still learning English.", ja:"まだ英語を勉強中です。", th:"ฉันยังเรียนภาษาอังกฤษอยู่", note:"正直に伝えると相手も配慮してくれる", cat:"研修・授業" },
+
+  { en:"I don't feel well.", ja:"体調が優れません。", th:"ฉันไม่สบาย", note:"", cat:"緊急・体調" },
+  { en:"I need to see a doctor.", ja:"医者に診てもらう必要があります。", th:"ฉันต้องพบแพทย์", note:"", cat:"緊急・体調" },
+  { en:"Please call an ambulance.", ja:"救急車を呼んでください。", th:"กรุณาโทรเรียกรถพยาบาล", note:"", cat:"緊急・体調" },
+  { en:"I lost my passport.", ja:"パスポートをなくしました。", th:"ฉันทำหนังสือเดินทางหาย", note:"", cat:"緊急・体調" },
+  { en:"Where is the nearest hospital?", ja:"最寄りの病院はどこですか？", th:"โรงพยาบาลที่ใกล้ที่สุดอยู่ที่ไหน", note:"", cat:"緊急・体調" },
+];
+
+function loadUserPhrases() {
+  try { return JSON.parse(localStorage.getItem('userPhrases') || '[]'); } catch { return []; }
+}
+function saveUserPhrases(arr) { localStorage.setItem('userPhrases', JSON.stringify(arr)); }
+
+let userPhrases = loadUserPhrases();
+function getAllPhrases() { return [...BUILTIN, ...userPhrases]; }
+function getCategories() { return [...new Set(getAllPhrases().map(p => p.cat))]; }
+
+// ===== プレイヤー =====
+let activeCategories = new Set(getCategories());
+let shuffledQueue = [];
+let currentIndex = 0;
+let isPlaying = false;
+let isRepeat = false;
+let isShuffle = true;
+let rate = 0.9;
+let nextTimer = null;
+let repeatsDone = 0;
+let currentlySpeaking = false;
+
+// 再生する言語の順序
+let langOrder = ['ja', 'en', 'th'];
+
+function rebuildLangOrder() {
+  langOrder = [];
+  if (document.getElementById('chkJa').checked) langOrder.push('ja');
+  if (document.getElementById('chkEn').checked) langOrder.push('en');
+  if (document.getElementById('chkTh').checked) langOrder.push('th');
+}
+
+function buildQueue() {
+  const all = getAllPhrases().filter(p => activeCategories.has(p.cat));
+  shuffledQueue = isShuffle ? [...all].sort(() => Math.random() - 0.5) : [...all];
+  currentIndex = 0;
+}
+
+function updateDisplay(phrase) {
+  if (!phrase) return;
+  document.getElementById('catBadge').textContent = phrase.cat;
+  document.getElementById('phraseEn').textContent = phrase.en;
+  document.getElementById('phraseJa').textContent = phrase.ja || '';
+  document.getElementById('phraseTh').textContent = phrase.th || '';
+  document.getElementById('phraseNote').textContent = phrase.note ? `💡 ${phrase.note}` : '';
+  const pct = shuffledQueue.length ? ((currentIndex + 1) / shuffledQueue.length * 100).toFixed(0) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('counter').textContent = `${currentIndex + 1} / ${shuffledQueue.length}`;
+}
+
+function showLangPill(lang) {
+  ['ja','en','th'].forEach(l => document.getElementById('pill' + l.charAt(0).toUpperCase() + l.slice(1)).classList.remove('active'));
+  if (lang) document.getElementById('pill' + lang.charAt(0).toUpperCase() + lang.slice(1)).classList.add('active');
+}
+
+// 言語コードのマッピング
+const LANG_CODE = { ja: 'ja-JP', en: 'en-US', th: 'th-TH' };
+const LANG_KEY  = { ja: 'ja',    en: 'en',    th: 'th'    };
+
+// フレーズを順番に読み上げ、終わったら callback を呼ぶ
+function speakSequence(phrase, langs, cb) {
+  if (!langs.length) { showLangPill(null); document.getElementById('speakDot').style.display = 'none'; cb(); return; }
+  const [first, ...rest] = langs;
+  const text = phrase[LANG_KEY[first]];
+  if (!text) { speakSequence(phrase, rest, cb); return; }
+
+  showLangPill(first);
+  document.getElementById('speakDot').style.display = 'inline-block';
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = LANG_CODE[first];
+  utter.rate = rate;
+
+  const gap = parseInt(document.getElementById('langIntervalSel').value);
+  utter.onend = () => {
+    if (!isPlaying && !currentlySpeaking) return;
+    setTimeout(() => speakSequence(phrase, rest, cb), gap);
+  };
+  utter.onerror = () => speakSequence(phrase, rest, cb);
+  speechSynthesis.speak(utter);
+}
+
+function speakCurrent(onDone) {
+  if (!shuffledQueue.length) return;
+  currentlySpeaking = true;
+  const phrase = shuffledQueue[currentIndex];
+  updateDisplay(phrase);
+  speechSynthesis.cancel();
+  speakSequence(phrase, langOrder, () => {
+    currentlySpeaking = false;
+    if (onDone) onDone();
+  });
+}
+
+function scheduleNext() {
+  if (!isPlaying) return;
+  const interval = parseInt(document.getElementById('intervalSel').value);
+  const maxRepeats = parseInt(document.getElementById('repeatCountSel').value);
+
+  // 読み上げ完了後に interval 待ってから次へ
+  speakCurrent(() => {
+    if (!isPlaying) return;
+    nextTimer = setTimeout(() => {
+      repeatsDone++;
+      if (repeatsDone < maxRepeats) {
+        scheduleNext();
+      } else {
+        repeatsDone = 0;
+        if (isRepeat) {
+          scheduleNext();
+        } else {
+          currentIndex++;
+          if (currentIndex >= shuffledQueue.length) {
+            if (isShuffle) buildQueue(); else currentIndex = 0;
+          }
+          scheduleNext();
+        }
+      }
+    }, interval);
+  });
+}
+
+function togglePlay() {
+  if (isPlaying) {
+    isPlaying = false;
+    currentlySpeaking = false;
+    clearTimeout(nextTimer);
+    speechSynthesis.cancel();
+    showLangPill(null);
+    document.getElementById('speakDot').style.display = 'none';
+    document.getElementById('playBtn').textContent = '▶ スタート';
+  } else {
+    isPlaying = true;
+    repeatsDone = 0;
+    if (!shuffledQueue.length) buildQueue();
+    document.getElementById('playBtn').textContent = '⏸ 一時停止';
+    scheduleNext();
+  }
+}
+
+function stopAndReset() {
+  clearTimeout(nextTimer);
+  speechSynthesis.cancel();
+  currentlySpeaking = false;
+  showLangPill(null);
+  document.getElementById('speakDot').style.display = 'none';
+  repeatsDone = 0;
+}
+
+function nextPhrase() {
+  stopAndReset();
+  currentIndex = (currentIndex + 1) % shuffledQueue.length;
+  if (isPlaying) scheduleNext(); else { updateDisplay(shuffledQueue[currentIndex]); }
+}
+function prevPhrase() {
+  stopAndReset();
+  currentIndex = (currentIndex - 1 + shuffledQueue.length) % shuffledQueue.length;
+  if (isPlaying) scheduleNext(); else { updateDisplay(shuffledQueue[currentIndex]); }
+}
+function replayCurrent() {
+  stopAndReset();
+  if (isPlaying) scheduleNext();
+  else speakCurrent(null);
+}
+
+function toggleRepeat() {
+  isRepeat = !isRepeat;
+  document.getElementById('repeatBtn').textContent = `🔁 繰り返し: ${isRepeat ? 'ON' : 'OFF'}`;
+  document.getElementById('repeatBtn').classList.toggle('active', isRepeat);
+}
+function toggleShuffle() {
+  isShuffle = !isShuffle;
+  document.getElementById('shuffleBtn').textContent = `🔀 シャッフル: ${isShuffle ? 'ON' : 'OFF'}`;
+  document.getElementById('shuffleBtn').classList.toggle('active', isShuffle);
+  buildQueue();
+}
+function updateRate(val) {
+  rate = parseFloat(val);
+  document.getElementById('rateVal').textContent = val + '×';
+}
+
+function buildChips() {
+  const container = document.getElementById('chips');
+  container.innerHTML = '';
+  getCategories().forEach(cat => {
+    const btn = document.createElement('button');
+    btn.className = 'chip' + (activeCategories.has(cat) ? ' on' : '');
+    btn.textContent = cat;
+    btn.onclick = () => {
+      if (activeCategories.has(cat)) {
+        if (activeCategories.size === 1) return;
+        activeCategories.delete(cat); btn.classList.remove('on');
+      } else {
+        activeCategories.add(cat); btn.classList.add('on');
+      }
+      const was = isPlaying;
+      stopAndReset();
+      if (was) { isPlaying = false; togglePlay(); } // restart
+      else buildQueue();
+    };
+    container.appendChild(btn);
+  });
+}
+
+// ===== フレーズ管理 =====
+function renderCatOptions(selId, textId, selectedCat) {
+  const sel = document.getElementById(selId);
+  sel.innerHTML = '';
+  getCategories().forEach(c => {
+    const o = document.createElement('option');
+    o.value = c; o.textContent = c;
+    if (c === selectedCat) o.selected = true;
+    sel.appendChild(o);
+  });
+  const newOpt = document.createElement('option');
+  newOpt.value = '__new__'; newOpt.textContent = '＋ 新しいカテゴリ';
+  sel.appendChild(newOpt);
+}
+function onCatSelChange() {
+  document.getElementById('newCatText').style.display = document.getElementById('newCatSel').value === '__new__' ? 'block' : 'none';
+}
+function onEditCatSelChange() {
+  document.getElementById('editCatText').style.display = document.getElementById('editCatSel').value === '__new__' ? 'block' : 'none';
+}
+function resolveCategory(selId, textId) {
+  const sel = document.getElementById(selId);
+  if (sel.value === '__new__') { const t = document.getElementById(textId).value.trim(); return t || null; }
+  return sel.value;
+}
+
+function addPhrase() {
+  const en = document.getElementById('newEn').value.trim();
+  if (!en) { alert('英語フレーズを入力してください。'); return; }
+  const cat = resolveCategory('newCatSel', 'newCatText');
+  if (!cat) { alert('カテゴリを選択または入力してください。'); return; }
+  userPhrases.push({ en, ja: document.getElementById('newJa').value.trim(), th: document.getElementById('newTh').value.trim(), note: document.getElementById('newNote').value.trim(), cat, id: Date.now() });
+  saveUserPhrases(userPhrases);
+  ['newEn','newJa','newTh','newNote','newCatText'].forEach(id => document.getElementById(id).value = '');
+  activeCategories.add(cat);
+  refreshAll();
+}
+
+function renderList() {
+  const q = document.getElementById('searchBox').value.toLowerCase();
+  const all = getAllPhrases();
+  const filtered = q ? all.filter(p => p.en.toLowerCase().includes(q) || (p.ja||'').toLowerCase().includes(q) || p.cat.toLowerCase().includes(q)) : all;
+  document.getElementById('totalCount').textContent = `(全${all.length}件)`;
+  const list = document.getElementById('phraseList');
+  list.innerHTML = '';
+  if (!filtered.length) { list.innerHTML = '<div class="empty">フレーズが見つかりません</div>'; return; }
+  filtered.forEach(p => {
+    const isBuiltin = !p.id;
+    const div = document.createElement('div');
+    div.className = 'phrase-item';
+    div.innerHTML = `
+      <div class="phrase-item-body">
+        <div class="phrase-item-en">${escHtml(p.en)}${isBuiltin ? '<span class="badge-builtin">組込み</span>' : ''}</div>
+        <div class="phrase-item-ja">🇯🇵 ${escHtml(p.ja || '―')}</div>
+        <div class="phrase-item-th">🇹🇭 ${escHtml(p.th || '―')}</div>
+        <span class="phrase-item-cat">${escHtml(p.cat)}</span>
+      </div>
+      <div class="phrase-item-actions">
+        <button class="btn-icon" title="試し再生" onclick='previewPhrase(${JSON.stringify(p)})'>🔊</button>
+        ${isBuiltin ? '' : `<button class="btn-icon" title="編集" onclick="openEdit(${p.id})">✏️</button><button class="btn-icon del" title="削除" onclick="deletePhrase(${p.id})">🗑️</button>`}
+      </div>`;
+    list.appendChild(div);
+  });
+}
+
+function previewPhrase(p) {
+  speechSynthesis.cancel();
+  speakSequence(p, langOrder, () => {});
+}
+
+function deletePhrase(id) {
+  if (!confirm('このフレーズを削除しますか？')) return;
+  userPhrases = userPhrases.filter(p => p.id !== id);
+  saveUserPhrases(userPhrases);
+  refreshAll();
+}
+
+let editingId = null;
+function openEdit(id) {
+  const p = userPhrases.find(x => x.id === id);
+  if (!p) return;
+  editingId = id;
+  document.getElementById('editEn').value = p.en;
+  document.getElementById('editJa').value = p.ja || '';
+  document.getElementById('editTh').value = p.th || '';
+  document.getElementById('editNote').value = p.note || '';
+  renderCatOptions('editCatSel', 'editCatText', p.cat);
+  document.getElementById('editCatText').style.display = 'none';
+  document.getElementById('editModal').classList.add('open');
+}
+function closeModal() { document.getElementById('editModal').classList.remove('open'); editingId = null; }
+function saveEdit() {
+  if (!editingId) return;
+  const en = document.getElementById('editEn').value.trim();
+  if (!en) { alert('英語フレーズを入力してください。'); return; }
+  const cat = resolveCategory('editCatSel', 'editCatText');
+  if (!cat) { alert('カテゴリを選択または入力してください。'); return; }
+  const idx = userPhrases.findIndex(p => p.id === editingId);
+  if (idx !== -1) {
+    userPhrases[idx] = { ...userPhrases[idx], en, ja: document.getElementById('editJa').value.trim(), th: document.getElementById('editTh').value.trim(), note: document.getElementById('editNote').value.trim(), cat };
+    saveUserPhrases(userPhrases);
+  }
+  closeModal(); refreshAll();
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function refreshAll() {
+  buildChips(); buildQueue(); renderList();
+  renderCatOptions('newCatSel', 'newCatText', getCategories()[0]);
+  document.getElementById('newCatText').style.display = 'none';
+}
+
+function showPage(id, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  el.classList.add('active');
+  if (id === 'manage') renderList();
+}
+
+document.getElementById('editModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+
+// Service Worker 登録
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// 初期化
+buildQueue();
+buildChips();
+updateDisplay(shuffledQueue[0]);
+renderCatOptions('newCatSel', 'newCatText', getCategories()[0]);
+</script>
+</body>
+</html>
